@@ -122,6 +122,22 @@
     .logo { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; background: #fff; color: #000; flex: none; display: grid; place-items: center; }
     .row b { display: block; font-weight: 600; }
     .row small { color: var(--muted); font-size: 13px; }
+    /* Career Quest */
+    #game { display: block; width: 100%; aspect-ratio: 3 / 2; image-rendering: pixelated; border-radius: 12px; background: #2a1240; }
+    .pad { display: flex; gap: 10px; margin: 12px 0 8px; }
+    .pad span { flex: 1; }
+    .pad button {
+      width: 54px; height: 54px; border: 0; border-radius: 50%; background: var(--card); color: var(--text);
+      font: 700 18px/1 inherit; touch-action: none; -webkit-touch-callout: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+    }
+    .pad .ab { background: #FF375F; color: #fff; }
+    .pad button:active { transform: scale(.92); }
+    .app .keys { font-size: 13px; text-align: center; }
+    @media (hover: none) { .app .keys { display: none; } }
+    .hud { background: var(--card); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+    .hud small { color: var(--muted); font-size: 13px; }
+    .hud b { display: block; font-size: 20px; }
+    .hud p { margin: 4px 0 0; font-size: 15px; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; list-style: none; }
     .chips li { padding: 6px 14px; border-radius: 999px; background: var(--card); font-size: 15px; font-weight: 500; }
     .chips.hot li { background: var(--warm); color: #fff; }
@@ -228,19 +244,27 @@
     <!-- Apps -->
     <section class="app" data-app="work">
       <a class="back" href="#">Home</a>
-      <h1>Where I've worked</h1>
-      <div class="group">
-        <details><summary class="row"><img class="logo" src="images/logos/smartbroker.png" alt=""><div><b>Smartbroker</b><small>Tech Lead · 2022 – now</small></div></summary>
+      <h1>Career Quest</h1>
+      <canvas id="game" width="240" height="160" role="img" aria-label="A pixel-art Moe walks through each job and fights its biggest challenge"></canvas>
+      <div class="pad">
+        <button data-key="left" aria-label="Walk left">◀</button><button data-key="right" aria-label="Walk right">▶</button>
+        <span></span><button class="ab" data-key="punch" aria-label="Punch">B</button><button class="ab" data-key="jump" aria-label="Jump">A</button>
+      </div>
+      <p class="keys">Arrows to walk · Space to jump · X to punch</p>
+      <div class="hud" id="hud" aria-live="polite"></div>
+      <!-- The level data. Hidden, but the game, career widget and LinkedIn page read it. -->
+      <div class="group" hidden>
+        <details data-boss="Regulation, Security" data-scene="berlin"><summary class="row"><img class="logo" src="images/logos/smartbroker.png" alt=""><div><b>Smartbroker</b><small>Tech Lead · 2022 – now</small></div></summary>
           <p>Built the mobile team from nothing, then took over the Core domain across iOS, Android, Web and Backend.</p></details>
-        <details><summary class="row"><img class="logo" src="images/logos/na-kd.png" alt=""><div><b>NA-KD</b><small>Lead Mobile Engineer · 2021 – 2022</small></div></summary>
+        <details data-boss="Slow Releases"><summary class="row"><img class="logo" src="images/logos/na-kd.png" alt=""><div><b>NA-KD</b><small>Lead Mobile Engineer · 2021 – 2022</small></div></summary>
           <p>Set up mobile engineering, went modular, and moved to weekly releases.</p></details>
-        <details><summary class="row"><img class="logo" src="images/logos/verimi.png" alt=""><div><b>Verimi</b><small>Mobile Team Lead · 2020 – 2021</small></div></summary>
+        <details data-boss="Legacy App" data-scene="berlin"><summary class="row"><img class="logo" src="images/logos/verimi.png" alt=""><div><b>Verimi</b><small>Mobile Team Lead · 2020 – 2021</small></div></summary>
           <p>Rebuilt a legacy app. Incidents went from four a month to fewer than one every two months.</p></details>
-        <details><summary class="row"><img class="logo" src="images/logos/zalando.png" alt=""><div><b>Zalando</b><small>Senior Developer · 2016 – 2019</small></div></summary>
+        <details data-boss="40 TB Migration" data-scene="berlin"><summary class="row"><img class="logo" src="images/logos/zalando.png" alt=""><div><b>Zalando</b><small>Senior Developer · 2016 – 2019</small></div></summary>
           <p>Movmnt, Zalando Beauty, then merchant tooling, including a Go CLI that moved 40 TB without downtime.</p></details>
-        <details><summary class="row"><img class="logo" src="images/logos/shopbox.png" alt=""><div><b>Shopbox</b><small>iOS Developer · 2015</small></div></summary>
+        <details data-boss="3-Month Deadline" data-scene="copenhagen"><summary class="row"><img class="logo" src="images/logos/shopbox.png" alt=""><div><b>Shopbox</b><small>iOS Developer · 2015</small></div></summary>
           <p>A point-of-sale iOS app in 3 months, then growth from 2 to 200 merchants.</p></details>
-        <details><summary class="row"><span class="logo">✦</span><div><b>Startups and agencies</b><small>Cairo and remote · 2005 – 2014</small></div></summary>
+        <details data-boss="The IE6 Bug" data-scene="cairo"><summary class="row"><span class="logo">✦</span><div><b>Startups and agencies</b><small>Cairo and remote · 2005 – 2014</small></div></summary>
           <p>Mobile, web and backend work for all kinds of clients.</p></details>
       </div>
       <a class="btn" href="resume.html" data-safari>See the full resume</a>
@@ -387,6 +411,211 @@
   route();
   addEventListener('keydown', e => { if (e.key === 'Escape') location.hash = ''; });
 
+  // Career Quest: the Work app as a tiny platformer. One level per job, oldest first.
+  // Each level's bosses guard a wall; beat them (one punch or stomp each) to reveal the story and move on.
+  const workApp = document.querySelector('[data-app="work"]');
+  const g = document.getElementById('game').getContext('2d');
+  const hud = document.getElementById('hud');
+  const W = 240, FLOOR = 136, SEG = 240;
+  const levels = [...workApp.querySelectorAll('details')].reverse().map((el, i) => {
+    const s = el.querySelector('summary');
+    return { el, x: i * SEG, name: s.querySelector('b').textContent, sub: s.querySelector('small').textContent,
+      desc: el.querySelector('p').textContent, logo: s.querySelector('img'), scene: el.dataset.scene,
+      // data-boss lists one or more bosses; they split the arena between them.
+      foes: el.dataset.boss.split(', ').map((name, j, all) => {
+        const w = 85 / all.length, lo = i * SEG + 130 + j * w, hi = lo + w - 5;
+        return { name, row: j, lo, hi, x: hi, y: FLOOR, hp: 1, dir: -1, hit: 0, dead: 0, color: `hsl(${(i * 2 + j) * 67 + 90} 65% 50%)` };
+      }) };
+  });
+  const END = levels.length * SEG + 140;
+  const cleared = L => L.foes.every(f => f.dead);
+  const bosses = L => L.foes.map(f => `<strong>${esc(f.name)}</strong>`).join(' and ');
+
+  // 16×24 sprite, facing right: bald, glasses, beard, smiley tee.
+  const HEAD = ['.....ssssss.....', '....shhsssss....', '...sshssssssk...', '...ssssssssssk..', '...sskssggggggg.',
+    '...sskssgwgsgwg.', '...ssssssgggggg.', '...bsssssssssss.', '...bbbsssbbbbbb.', '...bbbbbbbmmbbb.', '....bbbbbbbbbb..',
+    '.....bbbbbbbb...', '......ssss......', '....tttttttt....', '...tttttttttt...', '..sttyyyyyytts..'];
+  const TEE = ['..sttyeyyeytts..', '..sttyyeeyytts..', '..s.tttttttt.s..', '....pppppppp....'];
+  const PUNCH = ['..sttyeyyeyttsss', '..sttyyeeyytts..', '..s.tttttttt....', '....pppppppp....'];
+  const LEGS = {
+    idle: ['....ppp..ppp....', '....ppp..ppp....', '....ooo..ooo....', '....oooo.oooo...'],
+    walk: ['...ppp....ppp...', '..ppp......ppp..', '..oo........oo..', '.ooo........ooo.'],
+    jump: ['...pppp..pppp...', '...ooo....ooo...', '................', '................'],
+  };
+  const MOE = { s: '#C98B5A', h: '#E8B48A', k: '#9A6440', g: '#111', w: '#9FD8FF', b: '#2B1B12', m: '#8A2E2E',
+    t: '#30B0C7', y: '#FFD60A', e: '#2B1B12', p: '#2D3F73', o: '#1A1A1A' };
+  const FOE = ['....xxxxxxxx....', '..xxxxxxxxxxxx..', '.xxxxxxxxxxxxxx.', '.xxkkxxxxxxkkxx.', 'xxxxkkxxxxkkxxxx',
+    'xxxwwexxxxewwxxx', 'xxxwwexxxxewwxxx', 'xxxxxxxxxxxxxxxx', 'xxxxwkwkwkwkxxxx', 'xxxxkkkkkkkkxxxx',
+    '.xxxxxxxxxxxxxx.', '..xxxxxxxxxxxx..', '..xx.xx..xx.xx..', '..kk.kk..kk.kk..'];
+  const pix = (rows, pal, x, y, flip) => rows.forEach((r, j) => [...r].forEach((c, i) => {
+    if (c === '.') return;
+    g.fillStyle = pal[c];
+    g.fillRect(Math.round(x + (flip ? 15 - i : i)), Math.round(y + j), 1, 1);
+  }));
+
+  const me = { x: 24, y: FLOOR, vx: 0, vy: 0, face: 1, ground: true, punch: 0, hurt: 0 };
+  const keys = {};
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const hit = f => {
+    f.hit = 20;
+    if (--f.hp <= 0) f.dead = 1;
+  };
+  const warp = i => {
+    levels.forEach((L, j) => j < i && L.foes.forEach(f => f.dead ||= 60));
+    Object.assign(me, { x: levels[i].x + 24, y: FLOOR, vx: 0, vy: 0 });
+  };
+
+  const update = k => {
+    const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (dir) me.face = dir;
+    if (me.hurt < 40) me.vx = dir * 1.5; // knockback owns the first frames of a hurt
+    if (keys.jump && me.ground) { me.vy = -5.2; me.ground = false; }
+    if (keys.punch && !me.punch) me.punch = 14;
+    me.punch = Math.max(0, me.punch - k);
+    me.hurt = Math.max(0, me.hurt - k);
+    const prevY = me.y;
+    me.vy += .3 * k;
+    me.x += me.vx * k;
+    me.y += me.vy * k;
+    if (me.y >= FLOOR) Object.assign(me, { y: FLOOR, vy: 0, ground: true });
+    const gate = levels.find(L => !cleared(L));
+    me.x = clamp(me.x, 8, gate ? gate.x + SEG - 14 : END - 8);
+
+    for (const f of levels.flatMap(L => L.foes)) {
+      if (f.dead) { f.dead = Math.min(60, f.dead + k); continue; }
+      f.hit = Math.max(0, f.hit - k);
+      f.x += f.dir * .5 * k;
+      if (f.x < f.lo || f.x > f.hi) { f.x = clamp(f.x, f.lo, f.hi); f.dir *= -1; }
+      const touching = Math.abs(me.x - f.x) < 12 && me.y > f.y - 14 && me.y - 24 < f.y;
+      if (touching && me.vy > 0 && prevY <= f.y - 10) { me.vy = -4; hit(f); }
+      else if (touching) {
+        me.x = f.x + (me.x < f.x ? -12 : 12); // bosses are solid: no walking through them, even while blinking
+        if (!me.hurt) Object.assign(me, { hurt: 50, vx: me.x < f.x ? -3 : 3, vy: -2.5, ground: false });
+      }
+      if (me.punch > 4 && me.punch < 12 && !f.hit && Math.abs(me.x + me.face * 10 - f.x) < 10 && me.y > f.y - 16) hit(f);
+    }
+  };
+
+  const sky = g.createLinearGradient(0, 0, 0, FLOOR);
+  [[0, '#3A1C5C'], [.55, '#C2417A'], [1, '#FF9F0A']].forEach(([o, c]) => sky.addColorStop(o, c));
+  const label = (text, x, y, color = '#fff') => {
+    g.font = 'bold 7px monospace'; g.textAlign = 'center';
+    g.strokeStyle = '#000'; g.lineWidth = 2; g.strokeText(text, x, y);
+    g.fillStyle = color; g.fillText(text, x, y);
+  };
+
+  const draw = t => {
+    const cam = clamp(me.x - 90, 0, END - W);
+    g.fillStyle = sky; g.fillRect(0, 0, W, FLOOR);
+    g.fillStyle = 'rgba(255,255,255,.5)';
+    for (let i = 0; i < 6; i++) {
+      const x = ((i * 70 - cam * .3) % 420 + 420) % 420 - 40, y = 14 + (i * 23) % 40;
+      g.fillRect(x, y, 26, 5); g.fillRect(x + 6, y - 4, 12, 4);
+    }
+    for (const L of levels) {
+      const x = L.x - cam;
+      if (x < -SEG || x > W) continue;
+      if (L.scene === 'cairo') {
+        g.fillStyle = '#E0A84E';
+        [[90, 50], [140, 34]].forEach(([px, h]) => { g.beginPath(); g.moveTo(x + px - h, FLOOR); g.lineTo(x + px, FLOOR - h); g.lineTo(x + px + h, FLOOR); g.fill(); });
+      }
+      if (L.scene === 'berlin') { // Fernsehturm
+        g.fillStyle = '#4A2A5E';
+        g.fillRect(x + 108, FLOOR - 90, 5, 90); g.fillRect(x + 110, FLOOR - 112, 1, 22);
+        g.beginPath(); g.arc(x + 110.5, FLOOR - 78, 8, 0, 7); g.fill();
+      }
+      if (L.scene === 'copenhagen') { // Nyhavn houses and the spire of Vor Frelsers Kirke
+        ['#E8A33D', '#C8553D', '#3D7EA6', '#E3C567', '#7A9E7E', '#D9805F'].forEach((c, j) => {
+          const hx = x + 68 + j * 13, h = 26 + (j * 7) % 12;
+          g.fillStyle = c; g.fillRect(hx, FLOOR - h, 12, h);
+          g.beginPath(); g.moveTo(hx, FLOOR - h); g.lineTo(hx + 6, FLOOR - h - 7); g.lineTo(hx + 12, FLOOR - h); g.fill();
+          g.fillStyle = '#FFF3D6';
+          for (let wy = FLOOR - h + 4; wy < FLOOR - 6; wy += 7) g.fillRect(hx + 2, wy, 2, 3), g.fillRect(hx + 8, wy, 2, 3);
+        });
+        g.fillStyle = '#4A2A5E';
+        g.fillRect(x + 160, FLOOR - 56, 10, 56);
+        g.beginPath(); g.moveTo(x + 160, FLOOR - 56); g.lineTo(x + 165, FLOOR - 96); g.lineTo(x + 170, FLOOR - 56); g.fill();
+      }
+      // Signpost: logo and years.
+      g.fillStyle = '#6B4226'; g.fillRect(x + 39, FLOOR - 30, 3, 30);
+      g.fillStyle = '#F4E4C1'; g.fillRect(x + 22, FLOOR - 54, 38, 28);
+      if (L.logo?.complete) g.drawImage(L.logo, x + 33, FLOOR - 52, 16, 16);
+      else label('✦', x + 41, FLOOR - 40, '#FF9F0A');
+      g.font = 'bold 6px monospace'; g.textAlign = 'center'; g.fillStyle = '#3A1C5C';
+      g.fillText(L.sub.split('·').pop().trim(), x + 41, FLOOR - 29);
+      // Boss and its wall.
+      g.fillStyle = '#7A3B1E';
+      if (!cleared(L)) for (let y = FLOOR - 64; y < FLOOR; y += 8) g.fillRect(x + SEG - 8, y, 8, 7);
+      for (const f of L.foes) {
+        const fx = f.x - cam - 8;
+        if (!f.dead) {
+          if (!(f.hit && (f.hit | 0) % 4 < 2)) pix(FOE, { x: f.color, k: '#1a1a1a', w: '#fff', e: '#000' }, fx, f.y - 14 - (t / 150 | 0) % 2, f.dir > 0);
+          label(f.name, fx + 8, f.y - 22 - f.row * 9);
+        } else if (f.dead < 60) {
+          g.globalAlpha = 1 - f.dead / 60;
+          label('CLEARED!', fx + 8, f.y - 20 - f.dead / 2, '#FFD60A');
+          g.globalAlpha = 1;
+        }
+      }
+    }
+    // Finish flag.
+    const fl = levels.length * SEG + 70 - cam;
+    g.fillStyle = '#ddd'; g.fillRect(fl, FLOOR - 70, 2, 70);
+    g.fillStyle = '#FF375F'; g.fillRect(fl + 2, FLOOR - 70, 18, 12);
+    label('NEXT LEVEL?', fl, FLOOR - 76);
+    // Ground.
+    g.fillStyle = '#5A2D1A'; g.fillRect(0, FLOOR, W, 24);
+    g.fillStyle = '#2E8B57'; g.fillRect(0, FLOOR, W, 3);
+    g.fillStyle = '#43200F';
+    for (let x = -(cam % 16); x < W; x += 16) { g.fillRect(x, FLOOR + 3, 1, 21); g.fillRect(x + 8, FLOOR + 13, 1, 11); }
+    g.fillRect(0, FLOOR + 12, W, 1);
+    // Moe.
+    if (!(me.hurt && (me.hurt | 0) % 6 < 3)) {
+      const legs = !me.ground ? LEGS.jump : !me.vx ? LEGS.idle : (me.x / 6 | 0) % 2 ? LEGS.walk : LEGS.idle;
+      pix([...HEAD, ...(me.punch > 4 ? PUNCH : TEE), ...legs], MOE, me.x - 8 - cam, me.y - 24, me.face < 0);
+    }
+  };
+
+  let shown = '';
+  const showHud = () => {
+    const i = Math.floor(me.x / SEG), L = levels[i];
+    const key = L ? `${i}${cleared(L)}` : 'end';
+    if (key === shown) return;
+    shown = key;
+    hud.innerHTML = !L
+      ? '<small>Game complete</small><b>To be continued…</b><p>Next level: your team? <a href="#messages">Say hello</a>.</p>'
+      : `<small>Level ${i + 1} of ${levels.length} · ${esc(L.sub)}</small><b>${esc(L.name)}</b>` + (cleared(L)
+        ? `<p>✓ Beat ${bosses(L)}. ${esc(L.desc)}</p>`
+        : `<p>${L.foes.length > 1 ? 'Bosses' : 'Boss'}: ${bosses(L)}. Punch or jump on ${L.foes.length > 1 ? 'them' : 'it'}.</p>`);
+  };
+
+  let last = 0;
+  const loop = t => {
+    const k = Math.min((t - last) / 16.7, 3);
+    last = t;
+    if (!document.hidden && workApp.classList.contains('open')) { update(k); draw(t); showHud(); }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+
+  const KEYS = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'jump', w: 'jump', ' ': 'jump', x: 'punch', j: 'punch' };
+  const press = on => e => {
+    const k = KEYS[e.key];
+    if (!k || !workApp.classList.contains('open')) return;
+    e.preventDefault();
+    keys[k] = on;
+  };
+  addEventListener('keydown', press(true));
+  addEventListener('keyup', press(false));
+  workApp.querySelectorAll('.pad button').forEach(b => {
+    const set = on => e => { e.preventDefault(); keys[b.dataset.key] = on; };
+    b.addEventListener('pointerdown', set(true));
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(n => b.addEventListener(n, set(false)));
+  });
+  const release = () => Object.keys(keys).forEach(k => keys[k] = false);
+  addEventListener('blur', release);
+  addEventListener('hashchange', release);
+
   // Career widget: cycle through the jobs listed in the Work app.
   const career = document.getElementById('career');
   const jobs = [...document.querySelectorAll('[data-app="work"] details')].filter(d => d.querySelector('img'));
@@ -404,7 +633,7 @@
       career.classList.remove('fade');
     }, 300);
   }, 3500);
-  career.addEventListener('click', () => jobs.forEach((d, i) => d.open = i === job));
+  career.addEventListener('click', () => warp(levels.findIndex(L => L.el === jobs[job])));
 
   // Swipe up on the home indicator to close the open app.
   const indicator = document.querySelector('.indicator');
